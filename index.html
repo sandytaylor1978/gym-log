@@ -126,11 +126,22 @@ input[type=date]{width:100%;min-height:50px;font-size:16px;font-family:inherit;b
 .stat span{font-size:14px;color:var(--mute)}
 .sub{color:var(--mute);font-size:14px;margin:10px 2px 6px}
 .legend{color:var(--mute);font-size:13px;margin:8px 2px}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
 .bar button{border:0;background:none;color:var(--mute);font-family:inherit;font-size:12px;font-weight:700;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .bar button[aria-pressed=true]{color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600;z-index:6;pointer-events:none;transition:opacity .2s}
 .toast:empty{opacity:0}
+.pcard{background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+.phd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.pcard h3{margin:0;font-size:17px;min-width:0}
+.pnow{font-size:24px;font-weight:800;white-space:nowrap}
+.pdl{font-size:13px;font-weight:700;color:var(--mute);margin-top:2px}
+.pdl.up{color:#3ddc84}.pdl.dn{color:var(--danger)}
+.pcard svg.ch{display:block;width:100%;height:96px;margin-top:8px}
+.pstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-size:12px;color:var(--mute)}
+.pstats b{display:block;color:var(--ink);font-size:16px}
+.ptog{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;font-family:inherit;font-size:14px;font-weight:600}
+.prow{display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
 </style>
 <div id="bg" aria-hidden="true"></div>
 <div class="wrap">
@@ -148,6 +159,7 @@ input[type=date]{width:100%;min-height:50px;font-size:16px;font-family:inherit;b
   <div id="calview" hidden></div>
   <div id="histview" hidden></div>
   <div id="editview" hidden></div>
+  <div id="progview" hidden></div>
 </div>
 <div class="toast" id="status" role="status"></div>
 <nav class="bar" aria-label="Pages">
@@ -155,10 +167,12 @@ input[type=date]{width:100%;min-height:50px;font-size:16px;font-family:inherit;b
   <button id="vlog" aria-pressed="false"></button>
   <button id="vcal" aria-pressed="false"></button>
   <button id="vhist" aria-pressed="false"></button>
+  <button id="vprog" aria-pressed="false"></button>
 </nav>
 <script>
 (function(){
 var P={
+chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 barbell:'<path d="M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13"/>',
 dumbbell:'<path d="M7 7.5v9M17 7.5v9M4 9.5v5M20 9.5v5M7 12h10"/>',
 kettle:'<circle cx="12" cy="14.5" r="5.5"/><path d="M8.8 10.2C8.3 4.2 15.7 4.2 15.2 10.2"/>',
@@ -224,7 +238,7 @@ function setTheme(d){document.documentElement.setAttribute('data-theme',COLS[ci(
     requestAnimationFrame(function(){n.className='ph on';[].forEach.call(b.querySelectorAll('.ph'),function(o){if(o!==n)setTimeout(function(){o.remove()},600)})})}}
 (function(){
   $('logo').appendChild(ic('barbell'));
-  [['vhome','bolt','Home'],['vlog','log','Log'],['vcal','cal','Calendar'],['vhist','hist','History']].forEach(function(x){var b=$(x[0]);b.appendChild(ic(x[1]));b.appendChild(document.createTextNode(x[2]))})})();
+  [['vhome','bolt','Home'],['vlog','log','Log'],['vcal','cal','Calendar'],['vhist','hist','History'],['vprog','chart','Progress']].forEach(function(x){var b=$(x[0]);b.appendChild(ic(x[1]));b.appendChild(document.createTextNode(x[2]))})})();
 function lastFor(name){var best=null;
   Object.keys(sessions).forEach(function(k){var s=sessions[k];if(s.day!==day||s.date>=date)return;
     var a=(s.sets[name]||[]).filter(function(x){return x&&(x.kg||x.reps)});
@@ -300,6 +314,53 @@ function renderHist(){
     b.appendChild(l);b.appendChild(mk('small','',cnt+' sets'));b.lastChild.style.marginLeft='auto';
     b.onclick=function(){openSession(s)};
     var w=mk('div','item');w.appendChild(b);w.appendChild(delBtn(s.id,fmt(s.date)+' '+dlabel(s.day),renderHist));h.appendChild(w)});
+}
+function nf(v){return String(Math.round(v*100)/100)}
+function baseName(n){return n.replace(/^\d+[a-z]\.\s*/i,'')}
+function progData(){var m={};
+  Object.keys(sessions).forEach(function(k){var s=sessions[k];Object.keys(s.sets).forEach(function(n){
+    var best=0,reps=0;(s.sets[n]||[]).forEach(function(x){var v=parseFloat(x&&x.kg),r=parseFloat(x&&x.reps)||0;if(v>0&&(v>best||(v===best&&r>reps))){best=v;reps=r}});
+    if(best>0){var b=baseName(n);(m[b]=m[b]||[]).push({date:s.date,kg:best,reps:reps})}})});
+  Object.keys(m).forEach(function(n){m[n].sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})});
+  return m}
+function chartSvg(pts){var W=300,H=96,pl=8,pr=8,pt=10,pb=10,ns='http://www.w3.org/2000/svg';
+  var s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 '+W+' '+H);s.setAttribute('class','ch');s.setAttribute('role','img');
+  s.setAttribute('aria-label','Heaviest set per session, '+pts.length+' sessions, from '+nf(pts[0].kg)+' to '+nf(pts[pts.length-1].kg)+' kg');
+  var lo=Math.min.apply(null,pts.map(function(p){return p.kg})),hi=Math.max.apply(null,pts.map(function(p){return p.kg}));
+  if(hi===lo){lo-=1;hi+=1}
+  var xs=function(i){return pts.length===1?W/2:pl+i*(W-pl-pr)/(pts.length-1)},ys=function(v){return H-pb-(v-lo)*(H-pt-pb)/(hi-lo)};
+  if(pts.length>1){var line=document.createElementNS(ns,'path');
+    line.setAttribute('d',pts.map(function(p,i){return (i?'L':'M')+xs(i).toFixed(1)+' '+ys(p.kg).toFixed(1)}).join(''));
+    line.setAttribute('style','fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round');s.appendChild(line)}
+  pts.forEach(function(p,i){var c=document.createElementNS(ns,'circle'),last=i===pts.length-1;
+    c.setAttribute('cx',xs(i).toFixed(1));c.setAttribute('cy',ys(p.kg).toFixed(1));c.setAttribute('r',last?4.5:3);
+    c.setAttribute('style','fill:'+(last?'var(--acc)':'var(--card)')+';stroke:var(--acc);stroke-width:2');s.appendChild(c)});
+  return s}
+function renderProg(){
+  var v=$('progview');v.textContent='';
+  var m=progData(),names=Object.keys(m);
+  if(!names.length){v.appendChild(mk('p','sub','No weights logged yet. Log a few sessions with weights and your progress will show here.'));return}
+  var d=new Date();d.setDate(d.getDate()-30);var cut=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  var pbs=0;
+  names.forEach(function(n){var run=0;m[n].forEach(function(p,i){if(i>0&&p.kg>run&&p.date>=cut)pbs++;if(p.kg>run)run=p.kg})});
+  var st=mk('div','stats3');st.style.gridTemplateColumns='repeat(2,1fr)';
+  [[names.length,'exercises tracked'],[pbs,'new PBs, last 30 days']].forEach(function(a){var c=mk('div','stat');c.appendChild(mk('b','',String(a[0])));c.appendChild(mk('span','',a[1]));st.appendChild(c)});
+  v.appendChild(st);
+  names.sort(function(a,b){var A=m[a],B=m[b],ma=A.length>1?1:0,mb=B.length>1?1:0;if(ma!==mb)return mb-ma;var la=A[A.length-1].date,lb=B[B.length-1].date;return la<lb?1:la>lb?-1:a<b?-1:1});
+  names.forEach(function(n){
+    var pts=m[n],f=pts[0],l=pts[pts.length-1],best=0;pts.forEach(function(p){if(p.kg>best)best=p.kg});
+    var c=mk('div','pcard'),hd=mk('div','phd');hd.appendChild(mk('h3','',n));hd.appendChild(mk('div','pnow',nf(l.kg)+' kg'));c.appendChild(hd);
+    var diff=l.kg-f.kg,dl=mk('div','pdl');
+    if(pts.length<2)dl.textContent='First session logged. Do it again to see your trend.';
+    else{dl.textContent=diff?(diff>0?'Up ':'Down ')+nf(Math.abs(diff))+' kg since '+fmtShort(f.date):'No change since '+fmtShort(f.date);dl.className='pdl '+(diff>0?'up':diff<0?'dn':'')}
+    c.appendChild(dl);c.appendChild(chartSvg(pts));
+    var ps=mk('div','pstats');[['Start',nf(f.kg)],['Best',nf(best)],['Latest',nf(l.kg)],['Sessions',String(pts.length)]].forEach(function(a){var x=mk('div','',a[0]);x.insertBefore(mk('b','',a[1]),x.firstChild);ps.appendChild(x)});
+    c.appendChild(ps);
+    var tg=mk('button','ptog','Show sessions'),ls=mk('div','plist');ls.hidden=true;tg.setAttribute('aria-expanded','false');
+    pts.slice().reverse().forEach(function(p){var r=mk('div','prow');r.appendChild(mk('span','',fmt(p.date)));r.appendChild(mk('b','',nf(p.kg)+' kg'+(p.reps?' x '+p.reps:'')));ls.appendChild(r)});
+    tg.onclick=function(){var open=ls.hidden;ls.hidden=!open;tg.textContent=open?'Hide sessions':'Show sessions';tg.setAttribute('aria-expanded',String(open))};
+    c.appendChild(tg);c.appendChild(ls);v.appendChild(c)});
+  v.appendChild(mk('div','note','Shows your heaviest set for each exercise in each session. Exercise numbering such as 1a is ignored, so history stays together if you reorder a workout.'));
 }
 var calY=+date.slice(0,4),calM=+date.slice(5,7)-1,calSel='';
 function renderCal(){
@@ -426,13 +487,13 @@ function renderHome(){
   v.appendChild(mk('div','note','Your workouts are saved on this phone. Export now and then to keep a backup you can restore later.'));
 }
 function show(v){
-  $('homeview').hidden=v!=='home';$('editview').hidden=v!=='edit';$('logview').hidden=v!=='log';$('calview').hidden=v!=='cal';$('histview').hidden=v!=='hist';
-  if(v==='edit')setTheme(ed.isNew?day:ed.key);$('vhome').setAttribute('aria-pressed',v==='home');$('vlog').setAttribute('aria-pressed',v==='log');$('vcal').setAttribute('aria-pressed',v==='cal');$('vhist').setAttribute('aria-pressed',v==='hist');
-  if(v==='home')renderHome();else if(v==='log')renderLog();else if(v==='cal')renderCal();else if(v==='edit')renderEdit();else renderHist();
+  $('homeview').hidden=v!=='home';$('editview').hidden=v!=='edit';$('logview').hidden=v!=='log';$('calview').hidden=v!=='cal';$('histview').hidden=v!=='hist';$('progview').hidden=v!=='prog';
+  if(v==='edit')setTheme(ed.isNew?day:ed.key);$('vhome').setAttribute('aria-pressed',v==='home');$('vlog').setAttribute('aria-pressed',v==='log');$('vcal').setAttribute('aria-pressed',v==='cal');$('vhist').setAttribute('aria-pressed',v==='hist');$('vprog').setAttribute('aria-pressed',v==='prog');
+  if(v==='home')renderHome();else if(v==='log')renderLog();else if(v==='cal')renderCal();else if(v==='edit')renderEdit();else if(v==='prog')renderProg();else renderHist();
   window.scrollTo(0,0);
 }
 $('vcal').onclick=function(){calY=+date.slice(0,4);calM=+date.slice(5,7)-1;show('cal')};
-$('vhome').onclick=function(){show('home')};$('vlog').onclick=function(){show('log')};$('vhist').onclick=function(){show('hist')};
+$('vhome').onclick=function(){show('home')};$('vlog').onclick=function(){show('log')};$('vhist').onclick=function(){show('hist')};$('vprog').onclick=function(){show('prog')};
 if(!PLAN[day])day=ORDER[0];
 show('home');
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
